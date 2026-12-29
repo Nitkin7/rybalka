@@ -1,0 +1,42 @@
+name: Restore fishing game images
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/restore-images.yml
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Decode and verify images
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "Nitkin7/rybalka"
+          git fetch origin +refs/heads/asset-upload:refs/remotes/origin/asset-upload
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess, json, base64, hashlib
+          manifest = json.loads(Path(".github/image-manifest.json").read_text())
+          for path, expected in manifest.items():
+              encoded = subprocess.check_output(["git", "show", "origin/asset-upload:encoded/" + path + ".b64"])
+              raw = base64.b64decode(encoded, validate=True)
+              sha = subprocess.check_output(["git", "hash-object", "--stdin"], input=raw).decode().strip()
+              if sha != expected:
+                  raise SystemExit("Hash mismatch: " + path)
+              target = Path(path)
+              target.parent.mkdir(parents=True, exist_ok=True)
+              target.write_bytes(raw)
+          print("Restored and verified", len(manifest), "images")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets og.jpg
+          git commit -m "Add verified game images"
+          git push origin HEAD:main
