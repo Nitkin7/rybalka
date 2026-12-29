@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2f5f4a">
+  <meta property="og:title" content="Тихая Заводь">
+  <meta property="og:image" content="og.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>Тихая Заводь</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="rotate-hint" hidden>
+    <p>Поверните телефон горизонтально — так удобнее рыбачить.</p>
+    <button type="button" id="btn-rotate-ok">Понятно, играть так</button>
+  </div>
+
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <strong>Тихая Заводь</strong>
+        <span id="level-label">Уровень 1</span>
+      </div>
+      <div class="wallet" aria-live="polite">
+        <div class="wallet-item"><span>Монеты</span><b id="coins-label">0</b></div>
+        <div class="wallet-item"><span>Алмазы</span><b id="diamonds-label">0</b></div>
+        <div class="wallet-item"><span>Опыт</span><b id="xp-label">0</b></div>
+      </div>
+    </header>
+
+    <main class="stage">
+      <aside class="side">
+        <button type="button" class="big-btn" id="btn-location">Место: Астрахань</button>
+        <button type="button" class="big-btn" id="btn-bait">Наживка: Червь</button>
+        <p class="hint" id="bait-hint">Здесь на червя клюют местные рыбы.</p>
+        <p class="meta" id="rod-label">Снасть: Ивовая удочка</p>
+        <p class="meta" id="stock-label">В запасе: 20 шт.</p>
+        <p class="depth" id="depth-label">Глубина: —</p>
+        <button type="button" class="big-btn primary" id="btn-cast">Забросить</button>
+        <button type="button" class="big-btn warn" id="btn-hook" hidden>Подсечь</button>
+      </aside>
+
+      <section class="river" id="river" aria-live="polite">
+        <div id="scene-root"></div>
+        <div class="status-banner" id="status-banner">Выберите место, наживку и нажмите «Забросить».</div>
+
+        <div class="fight-panel" id="fight-panel" hidden>
+          <div class="fight-copy">
+            <h2>Вываживание</h2>
+            <p class="fight-hint">Держите «Тянуть» в зелёной зоне. Отпустите, если натяжение растёт.</p>
+            <div class="meter-block">
+              <div class="meter-label"><span>Натяжение</span><span id="tension-text">спокойно</span></div>
+              <div class="tension-track" id="tension-track">
+                <div class="safe-zone" id="safe-zone"><span>Зелёная зона</span></div>
+                <div class="tension-fill" id="tension-fill"></div>
+                <div class="tension-needle" id="tension-needle"></div>
+              </div>
+              <div class="zone-legend">
+              <span>Слабо</span>
+              <span>Безопасно</span>
+              <span>Сильно</span>
+              </div>
+            </div>
+            <div class="meter-block">
+              <div class="meter-label"><span>Рыба у берега</span><span id="progress-text">0%</span></div>
+              <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+            </div>
+          </div>
+          <button type="button" class="big-btn primary hold-btn" id="btn-reel">Тянуть</button>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom" aria-label="Разделы игры">
+      <button type="button" class="nav-btn" id="btn-shop">Магазин</button>
+      <button type="button" class="nav-btn" id="btn-book">Коллекция</button>
+      <button type="button" class="nav-btn" id="btn-quests">Задания</button>
+      <button type="button" class="nav-btn" id="btn-gift">Подарок</button>
+      <button type="button" class="nav-btn" id="btn-wheel">Колесо</button>
+      <button type="button" class="nav-btn" id="btn-skills">Навыки</button>
+      <button type="button" class="nav-btn" id="btn-help">Помощь</button>
+    </nav>
+  </div>
+
+  <div class="modal" id="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <h2 id="modal-title">Тихая Заводь</h2>
+      <div id="modal-toolbar" hidden></div>
+      <div id="modal-body"></div>
+      <div class="modal-actions" id="modal-actions"></div>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/assets.js"></script>
+  <script src="js/scene.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
