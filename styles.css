@@ -11,6 +11,10 @@
   --safe: #3d9a4a;
   --shadow: 0 10px 28px rgba(42, 36, 24, 0.18);
   --radius: 18px;
+  --sat: env(safe-area-inset-top, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
   font-size: 20px;
 }
 
@@ -19,18 +23,44 @@
 html, body {
   margin: 0;
   height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
   background: #1d3a32;
   color: var(--ink);
   font-family: "Trebuchet MS", "Segoe UI", "PT Sans", sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 button, p, h2, h3, span, b, small, em { font-family: inherit; }
 
+button, .loc-card, .shop-tab, .tackle-toggle, .hold-btn {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+img, svg {
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 #app {
   min-height: 100%;
+  min-height: 100dvh;
   height: 100%;
+  height: 100dvh;
   display: grid;
   grid-template-rows: auto 1fr auto;
+  padding: var(--sat) var(--sar) var(--sab) var(--sal);
+  overflow: hidden;
   background:
     radial-gradient(circle at 20% 0%, #f6e2b8 0%, transparent 36%),
     linear-gradient(#efe0c4, #d7c09a);
@@ -400,7 +430,31 @@ button, p, h2, h3, span, b, small, em { font-family: inherit; }
   min-height: 56px;
   font-size: 1.35rem;
   touch-action: none;
+  -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.tackle-toggle {
+  display: none;
+  appearance: none;
+  border: 3px solid #cbb48f;
+  background: rgba(255, 246, 232, 0.96);
+  color: var(--ink);
+  border-radius: 14px;
+  min-height: 48px;
+  min-width: 48px;
+  padding: 8px 12px;
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.fs-btn {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 6px 10px;
+  flex: 0 0 auto;
 }
 
 .big-btn, .nav-btn, .choice-btn, .modal-actions button, .shop-tab {
@@ -416,8 +470,31 @@ button, p, h2, h3, span, b, small, em { font-family: inherit; }
   cursor: pointer;
 }
 
-.big-btn:hover, .nav-btn:hover, .choice-btn:hover, .modal-actions button:hover, .shop-tab:hover {
-  background: #f6ead4;
+@media (hover: hover) and (pointer: fine) {
+  .big-btn:hover, .nav-btn:hover, .choice-btn:hover, .modal-actions button:hover, .shop-tab:hover, .tackle-toggle:hover, .fs-btn:hover {
+    background: #f6ead4;
+  }
+}
+
+button.is-pressed, .loc-card.is-pressed, .hold-btn.is-pressed, .tackle-toggle.is-pressed {
+  filter: brightness(0.9);
+  transform: translateY(1px);
+}
+
+@media (hover: none), (pointer: coarse) {
+  button:active, .hold-btn:active, .loc-card:active {
+    filter: none;
+    transform: none;
+  }
+  button.is-pressed:active, .hold-btn.is-pressed:active, .hold-btn.is-held:active {
+    filter: brightness(0.9);
+    transform: translateY(1px);
+  }
+}
+
+.hold-btn.is-held, .hold-btn.is-pressed {
+  background: #24583d;
+  border-color: #1b4330;
 }
 
 .big-btn:focus-visible, .nav-btn:focus-visible, .choice-btn:focus-visible, .modal-actions button:focus-visible, .hold-btn:focus-visible, .shop-tab:focus-visible, .loc-card:focus-visible {
@@ -476,7 +553,7 @@ button, p, h2, h3, span, b, small, em { font-family: inherit; }
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 6px;
+  padding: calc(6px + var(--sat)) calc(6px + var(--sar)) calc(6px + var(--sab)) calc(6px + var(--sal));
   z-index: 20;
 }
 
@@ -484,7 +561,7 @@ button, p, h2, h3, span, b, small, em { font-family: inherit; }
 
 .modal-card {
   width: min(920px, 100%);
-  max-height: calc(100vh - 12px);
+  max-height: calc(100dvh - 12px - var(--sat) - var(--sab));
   overflow: hidden;
   padding: 12px 16px 10px;
   display: flex;
@@ -494,8 +571,8 @@ button, p, h2, h3, span, b, small, em { font-family: inherit; }
 
 .modal-card.wide {
   width: min(1080px, 100%);
-  height: calc(100vh - 12px);
-  max-height: calc(100vh - 12px);
+  height: calc(100dvh - 12px - var(--sat) - var(--sab));
+  max-height: calc(100dvh - 12px - var(--sat) - var(--sab));
 }
 
 .modal-card h2 {
@@ -512,11 +589,18 @@ button, p, h2, h3, span, b, small, em { font-family: inherit; }
 #modal-toolbar {
   flex: 0 0 auto;
   margin-bottom: 8px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-x;
 }
 
 #modal-body {
   overflow: auto;
   overflow-anchor: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   min-height: 0;
   flex: 1 1 auto;
   max-height: none;
@@ -823,9 +907,34 @@ img.fish-art.uncaught { filter: grayscale(0.8) saturate(0.35) brightness(1.08); 
   align-items: center;
   justify-content: center;
   gap: 16px;
-  padding: 24px;
+  padding: calc(24px + var(--sat)) calc(24px + var(--sar)) calc(24px + var(--sab)) calc(24px + var(--sal));
   text-align: center;
   font-size: 1.3rem;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+#rotate-hint .rotate-title {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 800;
+}
+
+#rotate-hint p { margin: 0; max-width: 22em; }
+
+#rotate-hint button {
+  min-height: 48px;
+  min-width: 180px;
+  padding: 10px 16px;
+  border: 3px solid rgba(255, 248, 234, 0.45);
+  border-radius: 14px;
+  background: rgba(255, 248, 234, 0.12);
+  color: #fff8ea;
+  font-size: 1.05rem;
+  font-weight: 800;
 }
 
 @media (max-width: 980px) {
@@ -1004,4 +1113,153 @@ img.fish-art.uncaught { filter: grayscale(0.8) saturate(0.35) brightness(1.08); 
   .fight-panel .hold-btn { min-height: 32px; font-size: 0.88rem; }
   .fight-panel .meter-label { font-size: 0.78rem; }
   .fight-panel .zone-legend { font-size: 0.64rem; }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  :root { font-size: 15px; }
+  html, body, #app { overflow: hidden; }
+  .topbar {
+    padding: 4px 8px;
+    gap: 8px;
+    min-height: 48px;
+  }
+  .brand strong { font-size: 1.05rem; }
+  .brand span { font-size: 0.78rem; }
+  .wallet { gap: 6px; flex-wrap: nowrap; }
+  .wallet-item { min-width: 68px; padding: 2px 8px; border-radius: 10px; }
+  .wallet-item span { font-size: 0.68rem; }
+  .wallet-item b { font-size: 0.95rem; }
+  .fs-btn {
+    min-width: 48px;
+    min-height: 48px;
+    font-size: 0.82rem;
+    padding: 4px 8px;
+  }
+  .stage {
+    grid-template-columns: minmax(168px, 196px) 1fr;
+    grid-template-rows: none;
+    gap: 6px;
+    padding: 6px;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .side {
+    display: flex;
+    flex-direction: column;
+    padding: 6px;
+    gap: 4px;
+    overflow: hidden;
+  }
+  .hint, .depth, #btn-cast, #btn-hook { grid-column: auto; }
+  .hint, .meta, .depth { font-size: 0.78rem; line-height: 1.15; }
+  .hint { display: none; }
+  .depth { font-size: 0.9rem; }
+  .side { overflow: hidden; }
+  .side .big-btn { flex: 0 0 auto; }
+  .big-btn, .nav-btn, .choice-btn, .modal-actions button, .shop-tab, .tackle-toggle, .hold-btn,
+  .side .big-btn, .bottom .nav-btn {
+    min-height: 48px;
+    font-size: 0.92rem;
+    padding: 6px 8px;
+  }
+  .nav-btn, .bottom .nav-btn { min-height: 48px; font-size: 0.82rem; }
+  .bottom {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+    margin: 0 6px 6px;
+    padding: 4px;
+  }
+  .river { min-height: 0; }
+  .tackle-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    right: 8px;
+    top: 8px;
+    z-index: 6;
+  }
+  .river.fight-on .tackle-toggle { display: none; }
+  .tackle-strip {
+    display: none;
+    width: auto;
+    max-width: calc(100% - 16px);
+    right: 8px;
+    left: 8px;
+    top: 60px;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .river.tackle-open .tackle-strip { display: flex; }
+  .phase-fight .tackle-strip { display: none; }
+  .tackle-chip {
+    flex: 1 1 0;
+    min-width: 0;
+    grid-template-columns: 28px 1fr;
+    padding: 2px 4px;
+    border-radius: 8px;
+  }
+  .tackle-chip .item-art { width: 28px; height: 22px; }
+  .tackle-chip span { font-size: 0.62rem; }
+  .tackle-chip b { font-size: 0.68rem; }
+  .status-banner {
+    left: 8px;
+    right: 8px;
+    top: 8px;
+    padding: 6px 10px;
+    font-size: 0.86rem;
+    border-radius: 10px;
+    max-width: calc(100% - 108px);
+  }
+  .river.tackle-open .status-banner { top: 118px; }
+  .fight-panel {
+    left: auto;
+    right: 6px;
+    bottom: 6px;
+    width: min(280px, calc(100% - 12px));
+    padding: 6px;
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fight-panel h2 { font-size: 0.92rem; }
+  .fight-hint { display: none; }
+  .fight-panel .hold-btn { min-height: 48px; font-size: 1.05rem; padding: 6px 8px; }
+  .fight-panel .tension-track,
+  .fight-panel .progress-track { height: 16px; }
+  .fight-panel .meter-label { font-size: 0.8rem; }
+  .modal { padding: calc(4px + var(--sat)) calc(4px + var(--sar)) calc(4px + var(--sab)) calc(4px + var(--sal)); }
+  .modal-card { padding: 6px 8px 6px; }
+  .modal-card.wide {
+    height: calc(100dvh - 8px - var(--sat) - var(--sab));
+    max-height: calc(100dvh - 8px - var(--sat) - var(--sab));
+  }
+  .modal-card h2 { font-size: 1.1rem; padding-bottom: 4px; }
+  #modal-body { margin-top: 6px; padding: 6px 2px 12px; }
+  #modal-body.book-scroll { padding-top: 0; padding-bottom: 0; }
+  .modal-actions button { min-width: 120px; min-height: 48px; }
+  .shop-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+  }
+  .shop-tab { flex: 1 0 auto; min-width: 92px; min-height: 48px; }
+  .shop-grid, .shop-grid.bait-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shop-grid.bait-grid .choice-btn,
+  .card.shop-card .choice-btn,
+  .shop-actions .choice-btn { min-height: 48px; }
+  .book-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .book-grid .fish-art,
+  .book-grid img.fish-art { height: 52px; }
+  .loc-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  #modal-body.loc-scroll { overflow: auto; }
+}
+
+@media (orientation: landscape) and (max-height: 380px) {
+  .stage { gap: 4px; padding: 4px; }
+  .side { padding: 4px; gap: 3px; }
+  .hint { display: none; }
+  .meta { font-size: 0.7rem; }
+  .side .big-btn { min-height: 48px; font-size: 0.84rem; }
 }

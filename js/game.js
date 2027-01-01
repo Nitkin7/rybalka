@@ -61,7 +61,9 @@
     tensionText: $("tension-text"),
     progressFill: $("progress-fill"),
     progressText: $("progress-text"),
-    rotate: $("rotate-hint")
+    rotate: $("rotate-hint"),
+    tackleBtn: $("btn-tackle"),
+    fullscreen: $("btn-fullscreen")
   };
 
   let state = load() || freshState();
@@ -317,6 +319,8 @@
     els.fight.hidden = phase !== "fight";
     els.cast.hidden = phase === "bite" || phase === "fight";
     els.status.hidden = phase === "fight";
+    els.river.classList.toggle("fight-on", phase === "fight");
+    syncPhoneChrome();
   }
 
   function render() {
@@ -1037,7 +1041,8 @@
   function endFight(result) {
     const fish = fight.fish;
     fight = null;
-    holding = false;
+    setHold(false);
+    els.reel.classList.remove("is-pressed", "is-held");
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     if (result === "break") {
@@ -1118,15 +1123,199 @@
   function setHold(on) {
     holding = !!on && phase === "fight";
     els.reel.classList.toggle("primary", true);
+    els.reel.classList.toggle("is-held", holding);
+    if (!holding) els.reel.classList.remove("is-pressed");
+  }
+
+  function clearTextSelection() {
+    const sel = window.getSelection && window.getSelection();
+    if (sel && sel.removeAllRanges) sel.removeAllRanges();
+  }
+
+  function phoneLandscape() {
+    return window.matchMedia("(orientation: landscape) and (max-height: 500px)").matches;
+  }
+
+  function fullscreenNode() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+
+  function syncPhoneChrome() {
+    const phone = phoneLandscape();
+    if (els.tackleBtn) {
+      els.tackleBtn.hidden = !phone || phase === "fight";
+      if (!phone || phase === "fight") els.river.classList.remove("tackle-open");
+      els.tackleBtn.setAttribute("aria-expanded", els.river.classList.contains("tackle-open") ? "true" : "false");
+      els.tackleBtn.textContent = els.river.classList.contains("tackle-open") ? "Скрыть" : "Снасть";
+    }
+    if (els.fullscreen) {
+      const api = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+      const mobile = window.matchMedia("(pointer: coarse), (max-width: 980px)").matches;
+      els.fullscreen.hidden = !(api && mobile);
+      els.fullscreen.textContent = fullscreenNode() ? "Окно" : "Экран";
+    }
+  }
+
+  function toggleTackle() {
+    if (!phoneLandscape() || phase === "fight") return;
+    els.river.classList.toggle("tackle-open");
+    syncPhoneChrome();
+  }
+
+  function toggleFullscreen() {
+    const root = document.documentElement;
+    if (fullscreenNode()) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) exit.call(document);
+    } else {
+      const req = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (req) {
+        try { req.call(root); } catch (err) { /* browser may block fullscreen */ }
+      }
+    }
+    syncPhoneChrome();
   }
 
   function bindHold(btn) {
-    const down = (e) => { e.preventDefault(); setHold(true); };
-    const up = () => setHold(false);
-    btn.addEventListener("pointerdown", down);
-    btn.addEventListener("pointerup", up);
-    btn.addEventListener("pointercancel", up);
-    window.addEventListener("pointerup", up);
+    let activeId = null;
+    const press = (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.preventDefault();
+      activeId = e.pointerId;
+      btn.classList.add("is-pressed");
+      try { btn.setPointerCapture(e.pointerId); } catch (err) { /* capture is optional */ }
+      clearTextSelection();
+      setHold(true);
+    };
+    const release = (e) => {
+      if (activeId == null) {
+        btn.classList.remove("is-pressed");
+        if (!holding) return;
+        setHold(false);
+        return;
+      }
+      if (e && typeof e.pointerId === "number" && e.pointerId !== activeId) return;
+      const pid = activeId;
+      activeId = null;
+      btn.classList.remove("is-pressed");
+      try {
+        if (pid != null && btn.hasPointerCapture && btn.hasPointerCapture(pid)) btn.releasePointerCapture(pid);
+      } catch (err) { /* already released */ }
+      setHold(false);
+      if (!e || e.pointerType !== "mouse") {
+        try { btn.blur(); } catch (err) { /* ignore */ }
+      }
+      clearTextSelection();
+    };
+    btn.addEventListener("pointerdown", press, { passive: false });
+    btn.addEventListener("pointerup", (e) => { e.preventDefault(); release(e); });
+    btn.addEventListener("pointercancel", release);
+    btn.addEventListener("lostpointercapture", release);
+    btn.addEventListener("pointerleave", (e) => {
+      if (btn.hasPointerCapture && btn.hasPointerCapture(e.pointerId)) return;
+      release(e);
+    });
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+
+  function bindTouchUi() {
+    let armed = null;
+    let ignoreTrustedClickUntil = 0;
+
+    const clearPressed = () => {
+      document.querySelectorAll("button.is-pressed").forEach((btn) => {
+        if (btn.id !== "btn-reel") btn.classList.remove("is-pressed");
+      });
+    };
+
+    const releaseArmed = (e, activate) => {
+      if (!armed) {
+        if (!activate) clearPressed();
+        return;
+      }
+      if (e && typeof e.pointerId === "number" && e.pointerId !== armed.id) return;
+      const btn = armed.btn;
+      const startX = armed.x;
+      const startY = armed.y;
+      armed = null;
+      btn.classList.remove("is-pressed");
+      try {
+        if (e && e.pointerId != null && btn.hasPointerCapture && btn.hasPointerCapture(e.pointerId)) {
+          btn.releasePointerCapture(e.pointerId);
+        }
+      } catch (err) { /* already released */ }
+      if (!activate || btn.disabled) return;
+      if (e && typeof e.clientX === "number") {
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if ((dx * dx + dy * dy) > 144) return;
+        const hit = document.elementFromPoint(e.clientX, e.clientY);
+        if (hit && hit !== btn && !btn.contains(hit)) return;
+      }
+      btn._suppressNativeClick = true;
+      ignoreTrustedClickUntil = performance.now() + 500;
+      btn.click();
+      clearTimeout(btn._suppressTimer);
+      btn._suppressTimer = setTimeout(() => { btn._suppressNativeClick = false; }, 450);
+      if (e && e.pointerType && e.pointerType !== "mouse") {
+        try { btn.blur(); } catch (err) { /* ignore */ }
+      }
+      clearTextSelection();
+    };
+
+    document.addEventListener("contextmenu", (e) => {
+      if (e.target.closest("#app, .modal, #rotate-hint, button")) e.preventDefault();
+    });
+    document.addEventListener("selectstart", (e) => {
+      if (e.target.closest("#app, .modal, #rotate-hint")) e.preventDefault();
+    });
+    document.addEventListener("gesturestart", (e) => e.preventDefault());
+
+    document.addEventListener("pointerdown", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn || btn.disabled || btn.id === "btn-reel") return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      const scrollParent = btn.closest("#modal-body, #modal-toolbar");
+      if (!scrollParent) e.preventDefault();
+      armed = { btn: btn, id: e.pointerId, x: e.clientX, y: e.clientY };
+      btn.classList.add("is-pressed");
+      if (!scrollParent) {
+        try { btn.setPointerCapture(e.pointerId); } catch (err) { /* capture is optional */ }
+      }
+      clearTextSelection();
+    }, { passive: false });
+
+    document.addEventListener("pointerup", (e) => {
+      const btn = e.target && e.target.closest && e.target.closest("button");
+      if (btn && btn.id !== "btn-reel" && e.pointerType !== "mouse") e.preventDefault();
+      releaseArmed(e, true);
+    }, true);
+    document.addEventListener("pointercancel", (e) => releaseArmed(e, false), true);
+    document.addEventListener("pointerleave", (e) => {
+      const btn = e.target && e.target.closest && e.target.closest("button");
+      if (!btn || btn.id === "btn-reel") return;
+      if (btn.hasPointerCapture && e.pointerId != null && btn.hasPointerCapture(e.pointerId)) return;
+      btn.classList.remove("is-pressed");
+      if (armed && armed.btn === btn) armed = null;
+    }, true);
+
+    document.addEventListener("click", (e) => {
+      if (!e.isTrusted) return;
+      if (performance.now() < ignoreTrustedClickUntil) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      if (btn._suppressNativeClick) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        btn._suppressNativeClick = false;
+      }
+    }, true);
   }
 
   function checkRotate() {
@@ -1147,11 +1336,14 @@
     $("btn-skills").addEventListener("click", showSkills);
     $("btn-help").addEventListener("click", showHelp);
     $("btn-rotate-ok").addEventListener("click", () => { rotateDismissed = true; checkRotate(); });
+    els.tackleBtn.addEventListener("click", toggleTackle);
+    els.fullscreen.addEventListener("click", toggleFullscreen);
     els.modalBody.addEventListener("scroll", () => {
       if (!els.modalBody.classList.contains("book-scroll")) return;
       clearTimeout(snapBookScroll.timer);
       snapBookScroll.timer = setTimeout(snapBookScroll, 80);
     });
+    bindTouchUi();
     bindHold(els.reel);
     window.addEventListener("keydown", (e) => {
       if (e.code === "Space" && phase === "fight") { e.preventDefault(); setHold(true); }
@@ -1162,12 +1354,16 @@
     });
     window.addEventListener("resize", () => {
       checkRotate();
+      syncPhoneChrome();
       fitModalViewport();
     });
     window.addEventListener("orientationchange", () => {
       checkRotate();
+      syncPhoneChrome();
       fitModalViewport();
     });
+    document.addEventListener("fullscreenchange", syncPhoneChrome);
+    document.addEventListener("webkitfullscreenchange", syncPhoneChrome);
   }
 
   bind();
@@ -1177,6 +1373,7 @@
   els.depth.textContent = "Глубина: —";
   setStatus("Выберите место, наживку и нажмите «Забросить».");
   checkRotate();
+  syncPhoneChrome();
   if (!state.tutorialDone) startTutorial(0);
   else maybeDaily();
 
