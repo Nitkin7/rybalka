@@ -35,6 +35,10 @@
         <div class="wallet-item"><span>Алмазы</span><b id="diamonds-label">0</b></div>
         <div class="wallet-item"><span>Опыт</span><b id="xp-label">0</b></div>
       </div>
+      <button type="button" class="nav-btn sound-btn" id="btn-sound" aria-pressed="true" aria-label="Звук включён" title="Звук">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="sound-wave" d="M16 8.5c1.4 1.2 1.4 5.8 0 7"/><path class="sound-wave" d="M18.4 6.2c2.4 2.2 2.4 9.4 0 11.6"/></svg>
+      </button>
+      <button type="button" class="nav-btn sound-btn" id="btn-sound-settings" aria-label="Громкость" title="Громкость">Громк.</button>
       <button type="button" class="nav-btn fs-btn" id="btn-fullscreen" hidden>Экран</button>
     </header>
 
@@ -93,6 +97,15 @@
     </nav>
   </div>
 
+  <div id="sound-panel" hidden>
+    <div class="sound-card" role="dialog" aria-labelledby="sound-title">
+      <h2 id="sound-title">Звук</h2>
+      <label>Фон реки <input type="range" id="vol-ambience" min="0" max="100" value="28"></label>
+      <label>Эффекты <input type="range" id="vol-sfx" min="0" max="100" value="36"></label>
+      <button type="button" class="big-btn" id="btn-sound-close">Закрыть</button>
+    </div>
+  </div>
+
   <div class="modal" id="modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <h2 id="modal-title">Тихая Заводь</h2>
@@ -105,6 +118,7 @@
   <script src="js/data.js"></script>
   <script src="js/assets.js"></script>
   <script src="js/scene.js"></script>
+  <script src="js/audio.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

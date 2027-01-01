@@ -63,8 +63,15 @@
     progressText: $("progress-text"),
     rotate: $("rotate-hint"),
     tackleBtn: $("btn-tackle"),
-    fullscreen: $("btn-fullscreen")
+    fullscreen: $("btn-fullscreen"),
+    soundBtn: $("btn-sound"),
+    soundSettings: $("btn-sound-settings"),
+    soundPanel: $("sound-panel"),
+    volAmb: $("vol-ambience"),
+    volSfx: $("vol-sfx")
   };
+
+  const AudioFX = window.ZavodAudio;
 
   let state = load() || freshState();
   let phase = "idle";
@@ -176,6 +183,7 @@
     if (D.locationAlias[next.location]) next.location = D.locationAlias[next.location];
     if (!locById[next.location]) next.location = "astrakhan";
     if (!baitById[next.bait]) next.bait = "worm";
+    if (AudioFX && data && data.sound === false && AudioFX.isEnabled()) AudioFX.setEnabled(false);
     const kept = (Array.isArray(data.quests) ? data.quests : []).filter((q) => q && questDef(q.id));
     next.quests = kept.length ? kept : pickQuests([], next.xp);
     if (next.quests.length < 3) next.quests = pickQuests(next.quests, next.xp);
@@ -266,19 +274,26 @@
     return id;
   }
 
-  function beep(freq, dur) {
-    if (!state.sound) return;
-    try {
-      const ctx = beep.ctx || (beep.ctx = new (window.AudioContext || window.webkitAudioContext)());
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.frequency.value = freq;
-      g.gain.value = 0.04;
-      o.connect(g);
-      g.connect(ctx.destination);
-      o.start();
-      o.stop(ctx.currentTime + dur);
-    } catch (err) { /* sound is optional */ }
+  function sfx(name) {
+    if (AudioFX) AudioFX.play(name);
+  }
+
+  function syncSoundUi() {
+    if (!AudioFX || !els.soundBtn) return;
+    const on = AudioFX.isEnabled();
+    state.sound = on;
+    els.soundBtn.classList.toggle("is-muted", !on);
+    els.soundBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    els.soundBtn.setAttribute("aria-label", on ? "Звук включён" : "Звук выключен");
+    const settings = AudioFX.getSettings();
+    if (els.volAmb) els.volAmb.value = String(Math.round(settings.ambience * 100));
+    if (els.volSfx) els.volSfx.value = String(Math.round(settings.sfx * 100));
+  }
+
+  function showSoundPanel(open) {
+    if (!els.soundPanel) return;
+    els.soundPanel.hidden = !open;
+    if (open) syncSoundUi();
   }
 
   function setStatus(text) {
@@ -326,6 +341,7 @@
   function render() {
     renderHud();
     renderScene();
+    if (AudioFX) AudioFX.setLocation(state.location);
   }
 
   function closeModal() {
@@ -567,6 +583,7 @@
         closeModal();
         setStatus("Место: " + loc().name + ". " + loc().blurb);
         render();
+        if (AudioFX) AudioFX.setLocation(state.location);
       });
     });
   }
@@ -837,11 +854,12 @@
       "<p>Держите «Тянуть», пока стрелка в зелёной зоне. Отпустите, если натяжение растёт.</p>" +
       "<p>Пойманную рыбу можно продать за монеты или отпустить — тогда будет опыт.</p>" +
       "<p>В магазине можно купить удочку, катушку, леску, поплавок, крючок и наживку.</p>" +
-      "<p>Звук сейчас: " + (state.sound ? "включён" : "выключен") + ".</p>" +
+      "<p>Звук сейчас: " + (AudioFX && AudioFX.isEnabled() ? "включён" : "выключен") + ". Громкость фона и эффектов открывается кнопкой «Громк.».</p>" +
       "</div></div>";
     openModal("Помощь", html, [
       { label: "Показать обучение", onClick: () => { closeModal(); startTutorial(0); } },
-      { label: state.sound ? "Выключить звук" : "Включить звук", onClick: () => { state.sound = !state.sound; save(); showHelp(); } },
+      { label: "Громкость", onClick: () => { closeModal(); showSoundPanel(true); } },
+      { label: AudioFX && AudioFX.isEnabled() ? "Выключить звук" : "Включить звук", onClick: () => { if (AudioFX) AudioFX.setEnabled(!AudioFX.isEnabled()); save(); syncSoundUi(); showHelp(); } },
       { label: "Начать заново", onClick: confirmReset },
       { label: "Закрыть", primary: true, onClick: closeModal }
     ]);
@@ -904,6 +922,8 @@
     const depth = d0 + Math.random() * (d1 - d0);
     els.depth.textContent = "Глубина: " + depth.toFixed(1) + " м";
     setStatus("Заброс… глубина " + depth.toFixed(1) + " м.");
+    sfx("cast");
+    later(() => sfx("splash"), 620);
     later(() => waitBite(depth), 900);
   }
 
@@ -947,7 +967,7 @@
     pendingCatch = { fish: pickFish(prefers), depth };
     render();
     setStatus("Клюёт! Нажмите «Подсечь».");
-    beep(660, 0.12);
+    sfx("bite");
     const windowMs = 3800 + state.skills.patience * 500 + tackle().bite;
     later(() => {
       if (phase !== "bite") return;
@@ -984,6 +1004,7 @@
     render();
     setStatus("Рыба на крючке: " + fish.name + ". Вываживайте спокойно.");
     placeSafeZone();
+    if (AudioFX) AudioFX.setFight({ tension: fight.tension, zoneEnd: fight.zoneEnd });
     let last = performance.now();
     const step = (now) => {
       if (phase !== "fight" || !fight) return;
@@ -1032,6 +1053,7 @@
     if (fight.tension < fight.zoneStart) els.tensionText.textContent = "слабо";
     else if (fight.tension > fight.zoneEnd) els.tensionText.textContent = "сильно";
     else els.tensionText.textContent = "в зоне";
+    if (AudioFX) AudioFX.setFight({ tension: fight.tension, zoneEnd: fight.zoneEnd });
 
     if (fight.breakHold >= breakLimit) return endFight("break");
     if (fight.slackHold >= 1.6 || (fight.progress <= 0 && fight.t > 2.2)) return endFight("escape");
@@ -1043,6 +1065,7 @@
     fight = null;
     setHold(false);
     els.reel.classList.remove("is-pressed", "is-held");
+    if (AudioFX) AudioFX.setFight(null);
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     if (result === "break") {
@@ -1051,7 +1074,7 @@
       render();
       els.depth.textContent = "Глубина: —";
       setStatus("Леска порвалась. В следующий раз отпускайте кнопку раньше.");
-      beep(180, 0.2);
+      sfx("snap");
       return;
     }
     if (result === "escape") {
@@ -1060,6 +1083,7 @@
       render();
       els.depth.textContent = "Глубина: —";
       setStatus("Рыба ушла. Держите натяжение ближе к зелёной зоне.");
+      sfx("splash");
       return;
     }
     phase = "catch";
@@ -1069,7 +1093,7 @@
     pendingCatch = { fish, weight };
     render();
     showCatch();
-    beep(520, 0.16);
+    sfx("catch");
   }
 
   function recordCatch(fish, weight) {
@@ -1105,11 +1129,13 @@
       state.stats.soldCoins += coins;
       bumpQuests("sell", coins);
       setStatus(fish.name + ": продано за " + coinsWord(coins) + ".");
+      sfx("coins");
     } else {
       levelInfo = addXp(xp);
       state.stats.released += 1;
       bumpQuests("release", 1);
       setStatus(fish.name + " отпущена в воду. Получено " + xp + " " + plural(xp, "очко", "очка", "очков") + " опыта.");
+      sfx("release");
     }
     pendingCatch = null;
     phase = "idle";
@@ -1125,6 +1151,7 @@
     els.reel.classList.toggle("primary", true);
     els.reel.classList.toggle("is-held", holding);
     if (!holding) els.reel.classList.remove("is-pressed");
+    if (AudioFX) AudioFX.setReel(holding);
   }
 
   function clearTextSelection() {
@@ -1338,6 +1365,28 @@
     $("btn-rotate-ok").addEventListener("click", () => { rotateDismissed = true; checkRotate(); });
     els.tackleBtn.addEventListener("click", toggleTackle);
     els.fullscreen.addEventListener("click", toggleFullscreen);
+    els.soundBtn.addEventListener("click", () => {
+      if (!AudioFX) return;
+      AudioFX.unlock();
+      AudioFX.setEnabled(!AudioFX.isEnabled());
+      save();
+      syncSoundUi();
+    });
+    els.soundSettings.addEventListener("click", () => showSoundPanel(els.soundPanel.hidden));
+    $("btn-sound-close").addEventListener("click", () => showSoundPanel(false));
+    els.soundPanel.addEventListener("click", (e) => {
+      if (e.target === els.soundPanel) showSoundPanel(false);
+    });
+    els.volAmb.addEventListener("input", () => {
+      if (AudioFX) AudioFX.setAmbience(Number(els.volAmb.value) / 100);
+    });
+    els.volSfx.addEventListener("input", () => {
+      if (AudioFX) AudioFX.setSfx(Number(els.volSfx.value) / 100);
+      sfx("ui");
+    });
+    document.addEventListener("click", (e) => {
+      if (e.target.closest("button") && !e.target.closest("#btn-reel")) sfx("ui");
+    });
     els.modalBody.addEventListener("scroll", () => {
       if (!els.modalBody.classList.contains("book-scroll")) return;
       clearTimeout(snapBookScroll.timer);
@@ -1374,6 +1423,8 @@
   setStatus("Выберите место, наживку и нажмите «Забросить».");
   checkRotate();
   syncPhoneChrome();
+  syncSoundUi();
+  if (AudioFX) AudioFX.setLocation(state.location);
   if (!state.tutorialDone) startTutorial(0);
   else maybeDaily();
 
@@ -1393,6 +1444,7 @@
       state.location = id;
       save();
       render();
+      if (AudioFX) AudioFX.setLocation(id);
     },
     grantLevel: (xp) => {
       state.xp = xp;

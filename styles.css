@@ -450,11 +450,61 @@ img, svg {
   cursor: pointer;
 }
 
-.fs-btn {
+.fs-btn, .sound-btn {
   min-width: 48px;
   min-height: 48px;
   padding: 6px 10px;
   flex: 0 0 auto;
+}
+
+.sound-btn svg {
+  width: 26px;
+  height: 26px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sound-btn.is-muted .sound-wave { opacity: 0.2; }
+
+#sound-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(29, 42, 36, 0.45);
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: calc(10px + var(--sat)) calc(10px + var(--sar)) calc(10px + var(--sab)) calc(10px + var(--sal));
+}
+
+.sound-card {
+  width: min(320px, 100%);
+  background: var(--paper);
+  border: 3px solid #e4d0b0;
+  border-radius: 16px;
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+  box-shadow: var(--shadow);
+}
+
+.sound-card h2 { margin: 0; font-size: 1.2rem; }
+
+.sound-card label {
+  display: grid;
+  gap: 6px;
+  font-weight: 800;
+}
+
+.sound-card input[type="range"] {
+  width: 100%;
+  min-height: 48px;
+  accent-color: #2f6f4e;
+  touch-action: pan-x;
 }
 
 .big-btn, .nav-btn, .choice-btn, .modal-actions button, .shop-tab {
@@ -1129,12 +1179,13 @@ img.fish-art.uncaught { filter: grayscale(0.8) saturate(0.35) brightness(1.08); 
   .wallet-item { min-width: 68px; padding: 2px 8px; border-radius: 10px; }
   .wallet-item span { font-size: 0.68rem; }
   .wallet-item b { font-size: 0.95rem; }
-  .fs-btn {
+  .fs-btn, .sound-btn {
     min-width: 48px;
     min-height: 48px;
     font-size: 0.82rem;
     padding: 4px 8px;
   }
+  #btn-sound-settings { min-width: 64px; }
   .stage {
     grid-template-columns: minmax(168px, 196px) 1fr;
     grid-template-rows: none;
