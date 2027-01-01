@@ -1,0 +1,72 @@
+name: Restore fishing game audio
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/restore-audio.yml
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Decode and verify recorded audio
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "Nitkin7/rybalka"
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess, base64, hashlib
+
+          source = 'b112c6a7cf12036a8e5db588fd61d202de34f904'
+          manifest = {
+            "README.md": "7df9ab7f8167e4bab803044ddf487d7308be96b5",
+            "assets/audio/cicadas.mp3": "f089e48741b8d6202789b25dcf94423ee6f8d848",
+            "assets/audio/crickets.mp3": "83c8822d90fb1d6b2a9b64154721a7d52cae8943",
+            "assets/audio/duck.mp3": "7e384e601f7d1313bd51d3aa09c619b1616b313a",
+            "assets/audio/fish-splash.mp3": "8261a116dbc9e1e6e1d52ec2bc8f792f3c78758c",
+            "assets/audio/fly.mp3": "69ebc4ecf2c796bcf7abb55b22cd52eb29638bc3",
+            "assets/audio/forest-birds.mp3": "05957f46f16aa88e9458fcd128cfa4cc0bb1a497",
+            "assets/audio/frogs.mp3": "78d3d557705cd389b53e17e9ad0d62ed78b778ae",
+            "assets/audio/gulls-lake.mp3": "72822046096891e3b96ca5eefa4587a0c31ae6c8",
+            "assets/audio/heron.mp3": "c5cb422714383e556d01f8ba15eef8753e13039c",
+            "assets/audio/lake-waves.mp3": "3c98435775362f0d546751ce013debca2e1afc57",
+            "assets/audio/mosquito.mp3": "b47a19bdd7101e8765e44309195fa8a5fa77096d",
+            "assets/audio/pebble-laps.mp3": "0e6fa8e13ffdd0f82e7796f02f26c531ceed49c3",
+            "assets/audio/pier-creak.mp3": "5c8e41d7526e25584eb6c9fec1b5c5f9623bb23d",
+            "assets/audio/reed-rustle.mp3": "abba9dc9fd0a6d1c4c165712ddc6f34549b2d638",
+            "assets/audio/reeds-breeze.mp3": "cb79e8f80e01777fe61533d2a6c7cbda9c47e398",
+            "assets/audio/river-lap.mp3": "7307679e27cf94d264b7e727ead917e9284984e7",
+            "assets/audio/river-trickle.mp3": "41b2e08187454c6f1d2ec3b2ea12a5690aa63b39",
+            "assets/audio/willow-leaves.mp3": "4c3afaa706e41ac4f1ad90ca2e208294e3ccc519",
+            "docs/audio-credits.md": "3852680e1409e09a74935d2d1dafec3f3287cd3a",
+            "js/audio.js": "2a231b2b053a5d4d367124276004e43e2468e184"
+          }
+          subprocess.check_call(["git", "fetch", "origin", source])
+
+          def blob(data):
+              return hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+
+          assert blob(Path("README.md").read_bytes()) in {'d741c88d492c90b0e8496d01492bf152e796ff1f', '7df9ab7f8167e4bab803044ddf487d7308be96b5'}, "README changed unexpectedly"
+          decoded = {}
+          for path, expected in manifest.items():
+              encoded = subprocess.check_output(["git", "show", source + ":encoded/" + path + ".b64"])
+              raw = base64.b64decode(encoded, validate=True)
+              assert blob(raw) == expected, "Hash mismatch: " + path
+              decoded[path] = raw
+          for path, raw in decoded.items():
+              target = Path(path)
+              target.parent.mkdir(parents=True, exist_ok=True)
+              target.write_bytes(raw)
+          subprocess.check_call(["git", "add", "--"] + list(decoded))
+          print("Restored and verified", len(decoded), "files")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Add recorded CC0 ambience"
+          git push origin HEAD:main
