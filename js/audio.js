@@ -1,7 +1,90 @@
-/* Procedural fishing ambience and effects. No recorded samples. */
+/* Location ambience from CC0 field recordings, with a quiet synth fallback.
+   Fishing effects stay synthesized. Samples load only for the current place. */
 (function () {
   const KEY = "tihaya-zavod-audio-v1";
   const DEFAULTS = { enabled: true, ambience: 0.28, sfx: 0.36 };
+  const AUDIO_DIR = "";
+
+  const PACKS = {
+    astrakhan: {
+      loops: [
+        { file: "assets/audio/river-trickle.mp3", gain: 0.11 },
+        { file: "assets/audio/reeds-breeze.mp3", gain: 0.78 },
+        { file: "assets/audio/cicadas.mp3", gain: 0.64 },
+        { file: "assets/audio/crickets.mp3", gain: 0.38 },
+        { file: "assets/audio/frogs.mp3", gain: 0.36, swell: true }
+      ],
+      shots: [
+        { file: "assets/audio/mosquito.mp3", weight: 0.15, gain: 0.55, panMove: true },
+        { file: "assets/audio/fly.mp3", weight: 0.15, gain: 0.48, panMove: true },
+        { file: "assets/audio/reed-rustle.mp3", weight: 0.16, gain: 0.70 },
+        { file: "assets/audio/river-lap.mp3", weight: 0.14, gain: 0.26 },
+        { file: "assets/audio/duck.mp3", weight: 0.13, gain: 0.38, distant: true },
+        { file: "assets/audio/heron.mp3", weight: 0.12, gain: 0.34, distant: true },
+        { file: "assets/audio/fish-splash.mp3", weight: 0.12, gain: 0.42 }
+      ],
+      shotWait: [2600, 6200]
+    },
+    akhtuba: {
+      loops: [
+        { file: "assets/audio/river-trickle.mp3", gain: 0.12 },
+        { file: "assets/audio/willow-leaves.mp3", gain: 0.58 },
+        { file: "assets/audio/reeds-breeze.mp3", gain: 0.42 },
+        { file: "assets/audio/cicadas.mp3", gain: 0.52 },
+        { file: "assets/audio/crickets.mp3", gain: 0.32 },
+        { file: "assets/audio/frogs.mp3", gain: 0.26, swell: true }
+      ],
+      shots: [
+        { file: "assets/audio/mosquito.mp3", weight: 0.13, gain: 0.50, panMove: true },
+        { file: "assets/audio/fly.mp3", weight: 0.13, gain: 0.44, panMove: true },
+        { file: "assets/audio/reed-rustle.mp3", weight: 0.13, gain: 0.58 },
+        { file: "assets/audio/river-lap.mp3", weight: 0.12, gain: 0.24 },
+        { file: "assets/audio/pier-creak.mp3", weight: 0.13, gain: 0.42 },
+        { file: "assets/audio/duck.mp3", weight: 0.13, gain: 0.36, distant: true },
+        { file: "assets/audio/heron.mp3", weight: 0.11, gain: 0.32, distant: true },
+        { file: "assets/audio/fish-splash.mp3", weight: 0.10, gain: 0.38 }
+      ],
+      shotWait: [2800, 6800]
+    },
+    seliger: {
+      loops: [
+        { file: "assets/audio/river-trickle.mp3", gain: 0.045 },
+        { file: "assets/audio/reeds-breeze.mp3", gain: 0.32 },
+        { file: "assets/audio/forest-birds.mp3", gain: 0.88 },
+        { file: "assets/audio/crickets.mp3", gain: 0.16 }
+      ],
+      shots: [
+        { file: "assets/audio/fly.mp3", weight: 0.28, gain: 0.36, panMove: true },
+        { file: "assets/audio/reed-rustle.mp3", weight: 0.28, gain: 0.42 },
+        { file: "assets/audio/duck.mp3", weight: 0.22, gain: 0.28, distant: true },
+        { file: "assets/audio/fish-splash.mp3", weight: 0.22, gain: 0.30 }
+      ],
+      shotWait: [3200, 7600]
+    },
+    ladoga: {
+      loops: [
+        { file: "assets/audio/lake-waves.mp3", gain: 0.70 },
+        { file: "assets/audio/gulls-lake.mp3", gain: 0.30 }
+      ],
+      shots: [
+        { file: "assets/audio/pier-creak.mp3", weight: 0.55, gain: 0.38 },
+        { file: "assets/audio/fish-splash.mp3", weight: 0.45, gain: 0.26 }
+      ],
+      shotWait: [4200, 9000]
+    },
+    baikal: {
+      loops: [
+        { file: "assets/audio/pebble-laps.mp3", gain: 0.95 },
+        { file: "assets/audio/lake-waves.mp3", gain: 0.34 },
+        { file: "assets/audio/gulls-lake.mp3", gain: 0.16 }
+      ],
+      shots: [
+        { file: "assets/audio/fish-splash.mp3", weight: 0.55, gain: 0.26 },
+        { file: "assets/audio/pier-creak.mp3", weight: 0.45, gain: 0.28 }
+      ],
+      shotWait: [4000, 8800]
+    }
+  };
 
   const state = loadSettings();
   let ctx = null;
@@ -21,6 +104,9 @@
   let reelOn = false;
   let fightInfo = null;
   let lastUi = 0;
+  let sceneToken = 0;
+  let sampleMode = "idle";
+  const buffers = {};
 
   function loadSettings() {
     try {
@@ -128,6 +214,7 @@
     } else {
       node.connect(dest);
     }
+    return p;
   }
 
   function tone(opts) {
@@ -191,6 +278,40 @@
     return ctx;
   }
 
+  function decode(arrayBuffer) {
+    return new Promise(function (resolve, reject) {
+      const ret = ctx.decodeAudioData(arrayBuffer, resolve, reject);
+      if (ret && typeof ret.then === "function") ret.then(resolve, reject);
+    });
+  }
+
+  function loadBuffer(file) {
+    if (buffers[file]) return buffers[file];
+    buffers[file] = fetch(AUDIO_DIR + file).then(function (res) {
+      if (!res.ok) throw new Error(file);
+      return res.arrayBuffer();
+    }).then(decode).then(function (buffer) {
+      buffers[file] = buffer;
+      return buffer;
+    }).catch(function (err) {
+      delete buffers[file];
+      throw err;
+    });
+    return buffers[file];
+  }
+
+  function packFiles(id) {
+    const pack = PACKS[id] || PACKS.astrakhan;
+    const files = [];
+    pack.loops.forEach(function (loop) { if (files.indexOf(loop.file) < 0) files.push(loop.file); });
+    pack.shots.forEach(function (shot) { if (files.indexOf(shot.file) < 0) files.push(shot.file); });
+    return files;
+  }
+
+  function loadPack(id) {
+    return Promise.all(packFiles(id).map(loadBuffer)).then(function () { return true; });
+  }
+
   function unlock() {
     const audio = ensureContext();
     if (!audio) return Promise.resolve(false);
@@ -206,6 +327,8 @@
 
   function stopScene(target) {
     if (!target) return;
+    target.stopped = true;
+    if (target.timers) target.timers.forEach(function (timer) { clearTimeout(timer); });
     target.layers.forEach((layer) => layer.stop());
     try { target.gain.disconnect(); } catch (err) { /* ignore */ }
   }
@@ -217,46 +340,127 @@
     node.gain.linearRampToValueAtTime(Math.max(0.0001, value), t + seconds);
   }
 
-  function buildScene(id) {
+  function startLoop(buffer, dest, gainValue) {
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    const gain = ctx.createGain();
+    gain.gain.value = gainValue;
+    src.connect(gain);
+    gain.connect(dest);
+    src.start();
+    return {
+      gain: gain,
+      stop: function () {
+        try { src.stop(); } catch (err) { /* already stopped */ }
+        try { src.disconnect(); } catch (err2) { /* ignore */ }
+        try { gain.disconnect(); } catch (err3) { /* ignore */ }
+      }
+    };
+  }
+
+  function scheduleFrogSwell(sceneRef, layer, base) {
+    const quiet = function () {
+      if (sceneRef.stopped) return;
+      const t = now();
+      layer.gain.gain.cancelScheduledValues(t);
+      layer.gain.gain.setTargetAtTime(base, t, 0.6);
+      const timer = setTimeout(loud, rand(5000, 11000));
+      sceneRef.timers.push(timer);
+    };
+    const loud = function () {
+      if (sceneRef.stopped) return;
+      const t = now();
+      layer.gain.gain.cancelScheduledValues(t);
+      layer.gain.gain.setTargetAtTime(Math.min(1, base * 2.6), t, 0.9);
+      const timer = setTimeout(quiet, rand(3200, 6200));
+      sceneRef.timers.push(timer);
+    };
+    quiet();
+  }
+
+  function buildRecordedScene(id) {
+    const pack = PACKS[id] || PACKS.astrakhan;
     const gain = ctx.createGain();
     gain.gain.value = 0.0001;
     gain.connect(ambBus);
     const layers = [];
-    const add = (kind, opts) => layers.push(loopNoise(kind, gain, opts));
-    if (id === "ladoga") {
-      add("brown", { type: "lowpass", freq: 520, gain: 0.34, lfo: { rate: 0.11, depth: 0.12 } });
-      add("pink", { type: "bandpass", freq: 780, q: 0.6, gain: 0.16, lfo: { rate: 0.07, depth: 0.06 } });
-      add("white", { type: "highpass", freq: 1800, gain: 0.035, lfo: { rate: 0.19, depth: 0.02 } });
-    } else if (id === "baikal") {
-      add("brown", { type: "lowpass", freq: 640, gain: 0.28, lfo: { rate: 0.16, depth: 0.1 } });
-      add("white", { type: "bandpass", freq: 1400, q: 0.5, gain: 0.07, lfo: { rate: 0.23, depth: 0.03 } });
-      add("pink", { type: "highpass", freq: 900, gain: 0.05, lfo: { rate: 0.09, depth: 0.025 } });
-    } else if (id === "seliger") {
-      add("brown", { type: "lowpass", freq: 380, gain: 0.22, lfo: { rate: 0.06, depth: 0.06 } });
-      add("pink", { type: "bandpass", freq: 1100, q: 0.5, gain: 0.07, lfo: { rate: 0.13, depth: 0.03 } });
-      add("white", { type: "highpass", freq: 2400, gain: 0.018 });
-    } else if (id === "akhtuba") {
-      add("brown", { type: "lowpass", freq: 420, gain: 0.26, lfo: { rate: 0.08, depth: 0.07 } });
-      add("pink", { type: "bandpass", freq: 1500, q: 0.55, gain: 0.09, lfo: { rate: 0.17, depth: 0.04 } });
-      add("white", { type: "highpass", freq: 2800, gain: 0.02, lfo: { rate: 0.21, depth: 0.012 } });
-    } else {
-      add("brown", { type: "lowpass", freq: 400, gain: 0.24, lfo: { rate: 0.07, depth: 0.065 } });
-      add("pink", { type: "bandpass", freq: 1350, q: 0.5, gain: 0.08, lfo: { rate: 0.15, depth: 0.035 } });
-      add("white", { type: "highpass", freq: 2600, gain: 0.018, lfo: { rate: 0.18, depth: 0.01 } });
-    }
-    return { id: id, gain: gain, layers: layers };
+    const timers = [];
+    const sceneRef = { id: id, gain: gain, layers: layers, timers: timers, mode: "recorded", stopped: false };
+    pack.loops.forEach(function (loop) {
+      const buffer = buffers[loop.file];
+      if (!buffer || typeof buffer.then === "function") return;
+      const layer = startLoop(buffer, gain, loop.gain);
+      layers.push(layer);
+      if (loop.swell) scheduleFrogSwell(sceneRef, layer, loop.gain);
+    });
+    return sceneRef;
   }
 
-  function startScene(id, immediate) {
-    if (!ctx || !unlocked) {
-      currentLoc = id;
-      return;
+  function droplet(dest) {
+    if (!canPlay()) return;
+    noiseBurst({
+      kind: "white",
+      type: "bandpass",
+      freq: 1800 + Math.random() * 1600,
+      freqEnd: 900 + Math.random() * 700,
+      q: 1.4,
+      gain: 0.018 + Math.random() * 0.012,
+      attack: 0.004,
+      hold: 0.012,
+      release: 0.05 + Math.random() * 0.04,
+      dur: 0.09,
+      dest: dest,
+      pan: rand(-0.45, 0.45)
+    });
+  }
+
+  function scheduleDroplets(sceneRef) {
+    const tick = function () {
+      if (sceneRef.stopped || !canPlay()) return;
+      droplet(sceneRef.gain);
+      if (Math.random() < 0.45) droplet(sceneRef.gain);
+      const timer = setTimeout(tick, rand(180, 640));
+      sceneRef.timers.push(timer);
+    };
+    tick();
+  }
+
+  function buildFallbackScene(id) {
+    const gain = ctx.createGain();
+    gain.gain.value = 0.0001;
+    gain.connect(ambBus);
+    const layers = [];
+    const timers = [];
+    const sceneRef = { id: id, gain: gain, layers: layers, timers: timers, mode: "synth", stopped: false };
+    const add = (kind, opts) => layers.push(loopNoise(kind, gain, opts));
+    if (id === "ladoga") {
+      add("pink", { type: "bandpass", freq: 620, q: 0.55, gain: 0.11, lfo: { rate: 0.18, depth: 0.035 } });
+      add("white", { type: "highpass", freq: 1400, gain: 0.028, lfo: { rate: 0.27, depth: 0.012 } });
+    } else if (id === "baikal") {
+      add("pink", { type: "bandpass", freq: 900, q: 0.6, gain: 0.08, lfo: { rate: 0.22, depth: 0.03 } });
+      add("white", { type: "bandpass", freq: 1800, q: 0.7, gain: 0.03, lfo: { rate: 0.31, depth: 0.012 } });
+    } else if (id === "seliger") {
+      add("pink", { type: "bandpass", freq: 1600, q: 0.7, gain: 0.035 });
+      add("white", { type: "highpass", freq: 2800, gain: 0.008 });
+    } else {
+      add("pink", { type: "bandpass", freq: 1700, q: 0.8, gain: 0.028 });
+      add("white", { type: "highpass", freq: 3200, gain: 0.01 });
+      scheduleDroplets(sceneRef);
     }
-    if (scene && scene.id === id && !fading) return;
-    const next = buildScene(id);
+    return sceneRef;
+  }
+
+  function buffersReady(id) {
+    return packFiles(id).every(function (file) {
+      return buffers[file] && typeof buffers[file].then !== "function";
+    });
+  }
+
+  function adoptScene(next, immediate) {
     const prev = scene;
     scene = next;
-    currentLoc = id;
+    sampleMode = next.mode;
     const fade = immediate ? 0.35 : 1.35;
     fadeGain(next.gain, 1, fade);
     if (prev) {
@@ -272,6 +476,25 @@
     scheduleShot();
   }
 
+  function startScene(id, immediate) {
+    if (!ctx || !unlocked) {
+      currentLoc = id;
+      return;
+    }
+    if (scene && scene.id === id && !fading && scene.mode === "recorded") return;
+    currentLoc = id;
+    const token = ++sceneToken;
+    sampleMode = "loading";
+    loadPack(id).then(function () {
+      if (token !== sceneToken || !unlocked || !state.enabled || hidden) return;
+      if (!buffersReady(id)) throw new Error("samples");
+      adoptScene(buildRecordedScene(id), immediate || !scene);
+    }).catch(function () {
+      if (token !== sceneToken || !unlocked) return;
+      adoptScene(buildFallbackScene(id), immediate || !scene);
+    });
+  }
+
   function rand(min, max) {
     return min + Math.random() * (max - min);
   }
@@ -279,42 +502,89 @@
   function scheduleShot() {
     clearTimeout(shotTimer);
     if (!canPlay() || !scene) return;
-    const wait = currentLoc === "ladoga" || currentLoc === "baikal" ? rand(2800, 7200) : rand(2200, 6400);
+    const pack = PACKS[currentLoc] || PACKS.astrakhan;
+    const wait = scene.mode === "recorded" ? rand(pack.shotWait[0], pack.shotWait[1]) : rand(2200, 6400);
     shotTimer = setTimeout(function () {
       playAmbientShot(currentLoc);
       scheduleShot();
     }, wait);
   }
 
+  function playBufferShot(shot) {
+    const buffer = buffers[shot.file];
+    if (!buffer || typeof buffer.then === "function" || !canPlay()) return false;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const gain = ctx.createGain();
+    const peak = shot.gain || 0.14;
+    gain.gain.value = peak;
+    let node = gain;
+    src.connect(gain);
+    if (shot.distant) {
+      const filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 2400;
+      gain.connect(filter);
+      node = filter;
+    }
+    const panStart = shot.panMove ? (Math.random() < 0.5 ? -0.9 : 0.9) : rand(-0.7, 0.7);
+    const pan = connectOut(node, scene ? scene.gain : ambBus, panStart);
+    if (shot.panMove && pan) {
+      const t = now();
+      pan.pan.setValueAtTime(panStart, t);
+      pan.pan.linearRampToValueAtTime(-panStart, t + Math.max(0.4, buffer.duration));
+    }
+    src.start();
+    src.onended = function () {
+      try { src.disconnect(); } catch (err) { /* ignore */ }
+    };
+    return true;
+  }
+
+  function pickShot(shots) {
+    let total = 0;
+    shots.forEach(function (shot) { total += shot.weight; });
+    let roll = Math.random() * total;
+    for (let i = 0; i < shots.length; i++) {
+      roll -= shots[i].weight;
+      if (roll <= 0) return shots[i];
+    }
+    return shots[shots.length - 1];
+  }
+
   function playAmbientShot(id) {
     if (!canPlay()) return;
+    if (scene && scene.mode === "recorded") {
+      const pack = PACKS[id] || PACKS.astrakhan;
+      playBufferShot(pickShot(pack.shots));
+      return;
+    }
     const pan = rand(-0.75, 0.75);
     const roll = Math.random();
     if (id === "ladoga") {
-      if (roll < 0.38) gull(pan);
-      else if (roll < 0.62) windGust(pan, 0.07);
-      else if (roll < 0.84) pierCreak(pan);
-      else waveSlap(pan, 0.12);
+      if (roll < 0.45) gull(pan);
+      else if (roll < 0.75) windGust(pan, 0.045);
+      else pierCreak(pan);
       return;
     }
     if (id === "baikal") {
-      if (roll < 0.34) gull(pan);
-      else if (roll < 0.7) windGust(pan, 0.08);
+      if (roll < 0.4) gull(pan);
+      else if (roll < 0.75) windGust(pan, 0.04);
       else pebbleWave(pan);
       return;
     }
     if (id === "seliger") {
-      if (roll < 0.42) forestBird(pan);
-      else if (roll < 0.62) flyBuzz(pan);
-      else if (roll < 0.84) reedRustle(pan, 0.05);
+      if (roll < 0.5) forestBird(pan);
+      else if (roll < 0.72) flyBuzz(pan);
+      else if (roll < 0.9) reedRustle(pan, 0.04);
       else duckCall(pan);
       return;
     }
-    if (roll < 0.22) frog(pan);
-    else if (roll < 0.42) cricket(pan);
-    else if (roll < 0.58) mosquito(pan);
-    else if (roll < 0.74) reedRustle(pan, id === "akhtuba" ? 0.07 : 0.055);
-    else if (roll < 0.88) heronOrDuck(pan);
+    if (roll < 0.24) frog(pan);
+    else if (roll < 0.46) cricket(pan);
+    else if (roll < 0.62) mosquito(pan);
+    else if (roll < 0.78) reedRustle(pan, id === "akhtuba" ? 0.05 : 0.045);
+    else if (roll < 0.9) heronOrDuck(pan);
     else flyBuzz(pan);
   }
 
@@ -350,7 +620,11 @@
     const g = envGain(0.02, 0.08, 0.35, 0.18);
     osc.connect(filter);
     filter.connect(g);
-    connectOut(g, ambBus, pan);
+    const p = connectOut(g, ambBus, pan);
+    if (p) {
+      p.pan.setValueAtTime(pan, now());
+      p.pan.linearRampToValueAtTime(-pan, now() + 0.7);
+    }
     osc.start();
     vib.start();
     osc.stop(now() + 0.7);
@@ -398,13 +672,8 @@
     noiseBurst({ kind: "brown", type: "lowpass", freq: 300, gain: 0.04, attack: 0.03, hold: 0.08, release: 0.18, dur: 0.32, dest: ambBus, pan: pan });
   }
 
-  function waveSlap(pan, gain) {
-    noiseBurst({ kind: "brown", type: "lowpass", freq: 700, freqEnd: 280, gain: gain, attack: 0.02, hold: 0.08, release: 0.28, dur: 0.42, dest: ambBus, pan: pan });
-  }
-
   function pebbleWave(pan) {
-    noiseBurst({ kind: "white", type: "bandpass", freq: 1600, freqEnd: 700, q: 0.6, gain: 0.05, attack: 0.01, hold: 0.06, release: 0.22, dur: 0.34, dest: ambBus, pan: pan });
-    waveSlap(pan, 0.08);
+    noiseBurst({ kind: "white", type: "bandpass", freq: 1600, freqEnd: 700, q: 0.6, gain: 0.04, attack: 0.01, hold: 0.06, release: 0.22, dur: 0.34, dest: ambBus, pan: pan });
   }
 
   function play(name) {
@@ -578,6 +847,7 @@
     setSfx: setSfx,
     isEnabled: function () { return state.enabled; },
     getSettings: function () { return { enabled: state.enabled, ambience: state.ambience, sfx: state.sfx }; },
+    packs: PACKS,
     status: function () {
       return {
         unlocked: unlocked,
@@ -586,6 +856,7 @@
         context: ctx ? ctx.state : "none",
         location: currentLoc,
         scene: scene ? scene.id : null,
+        samples: sampleMode,
         ambience: state.ambience,
         sfx: state.sfx
       };
