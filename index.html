@@ -102,6 +102,10 @@
       <h2 id="sound-title">Звук</h2>
       <label>Фон реки <input type="range" id="vol-ambience" min="0" max="100" value="28"></label>
       <label>Эффекты <input type="range" id="vol-sfx" min="0" max="100" value="36"></label>
+      <label class="haptic-toggle" id="haptic-row">
+        <span>Вибрация</span>
+        <input type="checkbox" id="haptic-enabled">
+      </label>
       <button type="button" class="big-btn" id="btn-sound-close">Закрыть</button>
     </div>
   </div>
@@ -119,6 +123,7 @@
   <script src="js/assets.js"></script>
   <script src="js/scene.js"></script>
   <script src="js/audio.js"></script>
+  <script src="js/haptics.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

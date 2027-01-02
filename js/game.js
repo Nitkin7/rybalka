@@ -68,10 +68,13 @@
     soundSettings: $("btn-sound-settings"),
     soundPanel: $("sound-panel"),
     volAmb: $("vol-ambience"),
-    volSfx: $("vol-sfx")
+    volSfx: $("vol-sfx"),
+    hapticRow: $("haptic-row"),
+    hapticToggle: $("haptic-enabled")
   };
 
   const AudioFX = window.ZavodAudio;
+  const Haptics = window.ZavodHaptics;
 
   let state = load() || freshState();
   let phase = "idle";
@@ -288,6 +291,16 @@
     const settings = AudioFX.getSettings();
     if (els.volAmb) els.volAmb.value = String(Math.round(settings.ambience * 100));
     if (els.volSfx) els.volSfx.value = String(Math.round(settings.sfx * 100));
+    syncHapticUi();
+  }
+
+  function syncHapticUi() {
+    if (!els.hapticRow || !els.hapticToggle) return;
+    const ready = !!(Haptics && Haptics.available());
+    els.hapticToggle.checked = !!(Haptics && Haptics.isEnabled());
+    els.hapticToggle.disabled = !ready;
+    els.hapticRow.classList.toggle("is-unavailable", !ready);
+    els.hapticRow.title = ready ? "Вибрация при клёве и вываживании" : "На этом устройстве вибрация недоступна";
   }
 
   function showSoundPanel(open) {
@@ -968,6 +981,7 @@
     render();
     setStatus("Клюёт! Нажмите «Подсечь».");
     sfx("bite");
+    if (Haptics) Haptics.bite(pendingCatch.fish);
     const windowMs = 3800 + state.skills.patience * 500 + tackle().bite;
     later(() => {
       if (phase !== "bite") return;
@@ -1003,6 +1017,7 @@
     };
     render();
     setStatus("Рыба на крючке: " + fish.name + ". Вываживайте спокойно.");
+    if (Haptics) Haptics.hook();
     placeSafeZone();
     if (AudioFX) AudioFX.setFight({ tension: fight.tension, zoneEnd: fight.zoneEnd });
     let last = performance.now();
@@ -1026,8 +1041,10 @@
     const rise = (11 + fight.fish.fight * 7) * gear.rise * (1 - state.skills.hand * 0.07);
     const fall = 18 + gear.power * 3;
     fight.t += dt;
+    const surgeWas = fight.surge > 0;
     if (fight.surge > 0) fight.surge -= dt;
     else if (Math.random() < dt * 0.35) fight.surge = 0.8 + Math.random() * 0.5;
+    const surged = !surgeWas && fight.surge > 0;
     const pull = fight.surge > 0 ? 1.35 : 1;
     if (holding) fight.tension += rise * pull * dt;
     else fight.tension -= fall * dt;
@@ -1054,6 +1071,9 @@
     else if (fight.tension > fight.zoneEnd) els.tensionText.textContent = "сильно";
     else els.tensionText.textContent = "в зоне";
     if (AudioFX) AudioFX.setFight({ tension: fight.tension, zoneEnd: fight.zoneEnd });
+    const inRed = fight.tension > fight.zoneEnd;
+    if (Haptics && (surged || (inRed && !fight.wasRed))) Haptics.fightTick();
+    fight.wasRed = inRed;
 
     if (fight.breakHold >= breakLimit) return endFight("break");
     if (fight.slackHold >= 1.6 || (fight.progress <= 0 && fight.t > 2.2)) return endFight("escape");
@@ -1075,6 +1095,7 @@
       els.depth.textContent = "Глубина: —";
       setStatus("Леска порвалась. В следующий раз отпускайте кнопку раньше.");
       sfx("snap");
+      if (Haptics) Haptics.lost();
       return;
     }
     if (result === "escape") {
@@ -1084,6 +1105,7 @@
       els.depth.textContent = "Глубина: —";
       setStatus("Рыба ушла. Держите натяжение ближе к зелёной зоне.");
       sfx("splash");
+      if (Haptics) Haptics.lost();
       return;
     }
     phase = "catch";
@@ -1094,6 +1116,7 @@
     render();
     showCatch();
     sfx("catch");
+    if (Haptics) Haptics.caught();
   }
 
   function recordCatch(fish, weight) {
@@ -1384,6 +1407,16 @@
       if (AudioFX) AudioFX.setSfx(Number(els.volSfx.value) / 100);
       sfx("ui");
     });
+    if (els.hapticToggle) {
+      els.hapticToggle.addEventListener("change", () => {
+        if (!Haptics || !Haptics.available()) {
+          syncHapticUi();
+          return;
+        }
+        Haptics.setEnabled(els.hapticToggle.checked);
+        syncHapticUi();
+      });
+    }
     document.addEventListener("click", (e) => {
       if (e.target.closest("button") && !e.target.closest("#btn-reel")) sfx("ui");
     });

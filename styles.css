@@ -507,6 +507,35 @@ img, svg {
   touch-action: pan-x;
 }
 
+.sound-card .haptic-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+}
+
+.sound-card .haptic-toggle input {
+  width: 28px;
+  height: 28px;
+  accent-color: #2f6f4e;
+}
+
+.sound-card .haptic-toggle.is-unavailable {
+  opacity: 0.45;
+}
+
+.haptic-switch {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 .big-btn, .nav-btn, .choice-btn, .modal-actions button, .shop-tab {
   appearance: none;
   border: 3px solid #cbb48f;
